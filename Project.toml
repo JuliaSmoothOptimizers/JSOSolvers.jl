@@ -51,8 +51,9 @@ CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
 HSL = "34c5aeac-e683-54a6-a0e9-6e0fdc586c50"
 MUMPS = "55d2b088-9f4e-11e9-26c0-150b02ea6a46"
 NLPModelsTest = "7998695d-6960-4d3a-85c4-e1bceb8cd856"
+JLArrays = "27aeb0d3-9eb9-45fb-866b-73c2ecf80fcb"
 SolverTest = "4343dc35-3317-4c6e-8877-f0cc8502c90e"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["ADNLPModels", "CUDA", "HSL", "MUMPS", "NLPModelsTest", "SolverTest", "Test"]
+test = ["ADNLPModels", "CUDA", "HSL", "MUMPS", "JLArrays", "NLPModelsTest", "SolverTest", "SparseArrays", "Test"]
