@@ -105,10 +105,20 @@ end
       "R2NLS + LSMR (non_mono_size = 3)",
       () -> R2NLS(BroadcastQuarticNLS(S); subsolver = LSMRSubsolver, non_mono_size = 3),
     ),
+    ("trunk", () -> trunk(BroadcastQuartic(S))),
+    ("tron", () -> tron(BroadcastQuartic(S))),
+    ("trunk (NLS)", () -> trunk(BroadcastQuarticNLS(S))),
+    ("tron (NLS)", () -> tron(BroadcastQuarticNLS(S))),
   ]
     stats = solve()
     @test stats.status == :first_order
     @test stats.solution isa JLArray
     @test Array(stats.solution) ≈ ones(10) atol = 1e-4
+  end
+
+  # LinearOperators' L-BFGS operator always stores its pairs as Vector{Vector{T}}, so lbfgs
+  # mixes CPU vectors with GPU arrays.
+  @testset "lbfgs" begin
+    @test_broken lbfgs(BroadcastQuartic(S)).status == :first_order
   end
 end
