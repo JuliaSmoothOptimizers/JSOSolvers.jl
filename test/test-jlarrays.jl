@@ -1,7 +1,6 @@
 # GPU-array regression tests that run without a GPU. JLArrays is a CPU-backed GPU array type
 # that forbids scalar indexing like CUDA does. The problems below only use broadcasts and
-# reductions, so any scalar indexing that remains comes from the solvers themselves
-# (NLPModelsTest problems index elementwise, which is why test-gpu.jl needs `allowscalar`).
+# reductions, so any scalar indexing that remains comes from the solvers themselves.
 
 using JLArrays
 JLArrays.allowscalar(false)
@@ -13,19 +12,32 @@ mutable struct BroadcastQuartic{T, S} <: AbstractNLPModel{T, S}
 end
 function BroadcastQuartic(::Type{S}, n::Int = 10) where {S}
   T = eltype(S)
-  x0 = fill!(S(undef, n), T(2))
-  meta = NLPModelMeta{T, S}(n; x0 = x0, lvar = fill!(S(undef, n), T(-Inf)),
-                            uvar = fill!(S(undef, n), T(Inf)), variable_bounds_analysis = false)
+  x0 = S(T[1 + i / n for i = 1:n])
+  meta = NLPModelMeta{T, S}(n; x0 = x0)
   return BroadcastQuartic(meta, Counters())
 end
 function NLPModels.obj(nlp::BroadcastQuartic, x::AbstractVector)
+  @lencheck nlp.meta.nvar x
   increment!(nlp, :neval_obj)
   return sum(abs2, x .- 1) / 2 + sum(abs2, x .^ 2 .- 1) / 4
 end
 function NLPModels.grad!(nlp::BroadcastQuartic, x::AbstractVector, g::AbstractVector)
+  @lencheck nlp.meta.nvar x g
   increment!(nlp, :neval_grad)
   g .= (x .- 1) .+ (x .^ 2 .- 1) .* x
   return g
+end
+function NLPModels.hprod!(
+  nlp::BroadcastQuartic,
+  x::AbstractVector,
+  v::AbstractVector,
+  Hv::AbstractVector;
+  obj_weight = one(eltype(x)),
+)
+  @lencheck nlp.meta.nvar x v Hv
+  increment!(nlp, :neval_hprod)
+  Hv .= obj_weight .* 3 .* x .^ 2 .* v
+  return Hv
 end
 
 # Same objective as ½‖F(x)‖² with F(x) = [x - 1; (x.^2 - 1)/√2].
@@ -36,12 +48,13 @@ mutable struct BroadcastQuarticNLS{T, S} <: AbstractNLSModel{T, S}
 end
 function BroadcastQuarticNLS(::Type{S}, n::Int = 10) where {S}
   T = eltype(S)
-  x0 = fill!(S(undef, n), T(2))
-  meta = NLPModelMeta{T, S}(n; x0 = x0, lvar = fill!(S(undef, n), T(-Inf)),
-                            uvar = fill!(S(undef, n), T(Inf)), variable_bounds_analysis = false)
+  x0 = S(T[1 + i / n for i = 1:n])
+  meta = NLPModelMeta{T, S}(n; x0 = x0)
   return BroadcastQuarticNLS(meta, NLSMeta{T, S}(2n, n; x0 = x0), NLSCounters())
 end
 function NLPModels.residual!(nls::BroadcastQuarticNLS, x::AbstractVector, Fx::AbstractVector)
+  @lencheck nls.meta.nvar x
+  @lencheck nls.nls_meta.nequ Fx
   increment!(nls, :neval_residual)
   n = nls.meta.nvar
   view(Fx, 1:n) .= x .- 1
@@ -54,6 +67,8 @@ function NLPModels.jprod_residual!(
   v::AbstractVector,
   Jv::AbstractVector,
 )
+  @lencheck nls.meta.nvar x v
+  @lencheck nls.nls_meta.nequ Jv
   increment!(nls, :neval_jprod_residual)
   n = nls.meta.nvar
   view(Jv, 1:n) .= v
@@ -66,22 +81,12 @@ function NLPModels.jtprod_residual!(
   w::AbstractVector,
   Jtw::AbstractVector,
 )
+  @lencheck nls.meta.nvar x Jtw
+  @lencheck nls.nls_meta.nequ w
   increment!(nls, :neval_jtprod_residual)
   n = nls.meta.nvar
   Jtw .= view(w, 1:n) .+ sqrt(eltype(x)(2)) .* x .* view(w, (n + 1):(2n))
   return Jtw
-end
-
-function NLPModels.hprod!(
-  nlp::BroadcastQuartic,
-  x::AbstractVector,
-  v::AbstractVector,
-  Hv::AbstractVector;
-  obj_weight = one(eltype(x)),
-)
-  increment!(nlp, :neval_hprod)
-  Hv .= obj_weight .* 3 .* x .^ 2 .* v
-  return Hv
 end
 
 @testset "JLArray, scalar indexing disallowed" begin
