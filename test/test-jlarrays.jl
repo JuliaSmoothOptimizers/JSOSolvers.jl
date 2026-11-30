@@ -6,14 +6,20 @@ using JLArrays
 JLArrays.allowscalar(false)
 
 # f(x) = ½‖x - 1‖² + ¼‖x.^2 - 1‖²: convex, unique minimizer x = 1.
+# f is separable with ∂f/∂xᵢ = xᵢ³ - 1, so with bounds the minimizer is clamp.(1, lvar, uvar).
 mutable struct BroadcastQuartic{T, S} <: AbstractNLPModel{T, S}
   meta::NLPModelMeta{T, S}
   counters::Counters
 end
-function BroadcastQuartic(::Type{S}, n::Int = 10) where {S}
+function BroadcastQuartic(
+  ::Type{S},
+  n::Int = 10;
+  lvar = S(fill(eltype(S)(-Inf), n)),
+  uvar = S(fill(eltype(S)(Inf), n)),
+) where {S}
   T = eltype(S)
   x0 = S(T[1 + i / n for i = 1:n])
-  meta = NLPModelMeta{T, S}(n; x0 = x0)
+  meta = NLPModelMeta{T, S}(n; x0 = x0, lvar = lvar, uvar = uvar)
   return BroadcastQuartic(meta, Counters())
 end
 function NLPModels.obj(nlp::BroadcastQuartic, x::AbstractVector)
@@ -114,6 +120,16 @@ end
     @test stats.status == :first_order
     @test stats.solution isa JLArray
     @test Array(stats.solution) ≈ ones(10) atol = 1e-4
+  end
+
+  # On an unconstrained problem tron skips its projections and projected Newton step, so give
+  # it an active bound. ∂f/∂xᵢ = xᵢ³ - 1 < 0 for xᵢ < 1, so the solution sits on uvar = 0.5.
+  # x0 starts above uvar; tron projects it onto the bounds first.
+  @testset "tron (uvar = 0.5)" begin
+    stats = tron(BroadcastQuartic(S; uvar = S(fill(0.5, 10))))
+    @test stats.status == :first_order
+    @test stats.solution isa JLArray
+    @test Array(stats.solution) ≈ fill(0.5, 10) atol = 1e-4
   end
 
   # LinearOperators' L-BFGS operator always stores its pairs as Vector{Vector{T}}, so lbfgs
