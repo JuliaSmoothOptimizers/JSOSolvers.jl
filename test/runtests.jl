@@ -103,6 +103,7 @@ end
 end
 
 include("test_hsl_subsolver.jl")
+include("test_mumps_subsolver.jl")
 include("test_qrmumps_subsolver.jl")
 include("restart.jl")
 include("callback.jl")
