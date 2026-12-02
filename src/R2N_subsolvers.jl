@@ -1,7 +1,7 @@
 export ShiftedLBFGSSolver, KrylovR2NSubsolver
 export CGR2NSubsolver, CRR2NSubsolver, MinresR2NSubsolver, MinresQlpR2NSubsolver
 export AbstractR2NSubsolver
-export MA97R2NSubsolver, MA57R2NSubsolver
+export MA97R2NSubsolver, MA57R2NSubsolver, CUDSSR2NSubsolver
 
 # ==============================================================================
 #   Krylov Subsolver (CG, CR, MINRES)
@@ -193,3 +193,13 @@ caps that apply regardless of density.
 """
 function MA97R2NSubsolver end
 @doc (@doc MA97R2NSubsolver) function MA57R2NSubsolver end
+
+"""
+    CUDSSR2NSubsolver(nlp)
+
+GPU direct subsolver for [`R2N`](@ref) based on the sparse LDLᵀ factorization of cuDSS.
+It requires `using CUDSS` and a model with `CuVector{Float32}` or `CuVector{Float64}` vectors
+that implements `hess_structure!` and `hess_coord!` on the GPU (e.g. ExaModels).
+The sparsity pattern is converted to CSR once on the host; all other operations run on the GPU.
+"""
+function CUDSSR2NSubsolver end
