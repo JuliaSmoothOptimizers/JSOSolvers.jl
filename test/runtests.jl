@@ -8,7 +8,9 @@ using NLPModelsTest, SolverParameters
 # this package
 using JSOSolvers
 
+include("broadcast-models.jl")
 include("test-gpu.jl")
+include("test-jlarrays.jl")
 
 @testset "Test parameterset" begin
   @testset "Test unconstrained parameters $paramset" for (paramset, fun) in (
