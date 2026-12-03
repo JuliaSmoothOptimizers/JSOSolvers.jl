@@ -42,15 +42,8 @@ end
 
   # Disable the residual stop so every solver is held to the gradient tolerance:
   # this problem has zero residual, so R2NLS would otherwise stop on ‖F‖ ≤ √eps first.
-  stats = SolverCore.solve!(
-    solver,
-    nlp,
-    stats,
-    atol = 1e-10,
-    rtol = 1e-10,
-    Fatol = 0.0,
-    Frtol = 0.0,
-  )
+  stats =
+    SolverCore.solve!(solver, nlp, stats, atol = 1e-10, rtol = 1e-10, Fatol = 0.0, Frtol = 0.0)
   @test stats.status == :first_order
   @test isapprox(stats.solution, [1.0; 1.0], atol = 1e-6)
 end
@@ -101,15 +94,8 @@ end
 
   # Disable the residual stop so every solver is held to the gradient tolerance:
   # this problem has zero residual, so R2NLS would otherwise stop on ‖F‖ ≤ √eps first.
-  stats = SolverCore.solve!(
-    solver,
-    nlp,
-    stats,
-    atol = 1e-10,
-    rtol = 1e-10,
-    Fatol = 0.0,
-    Frtol = 0.0,
-  )
+  stats =
+    SolverCore.solve!(solver, nlp, stats, atol = 1e-10, rtol = 1e-10, Fatol = 0.0, Frtol = 0.0)
   @test stats.status == :first_order
   @test isapprox(stats.solution, [0.0; 0.0], atol = 1e-6)
 end
