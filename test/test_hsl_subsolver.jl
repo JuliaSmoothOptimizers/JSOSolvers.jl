@@ -70,10 +70,8 @@ if LIBHSL_isfunctional()
     dense_stats = R2N(dense_quad; subsolver = dense_sub)
     @test dense_stats.status == :first_order
 
-    for (name, subsolver_constructor, extra_kwargs) in [
-      ("R2N_ma97", MA97R2NSubsolver, NamedTuple()),
-      ("R2N_ma57", MA57R2NSubsolver, NamedTuple()),
-    ]
+    for (name, subsolver_constructor, extra_kwargs) in
+        [("R2N_ma97", MA97R2NSubsolver, NamedTuple()), ("R2N_ma57", MA57R2NSubsolver, NamedTuple())]
       @testset "Testing solver: $name" begin
         f(x) = (x[1] - 1)^2 + 4 * (x[2] - x[1]^2)^2
         nlp = ADNLPModel(f, [-1.2; 1.0])
