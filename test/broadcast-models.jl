@@ -2,8 +2,8 @@
 # type `S` (Vector, JLArray, CuArray, ...) without scalar indexing. Use them to check that a
 # solver itself does no scalar indexing.
 #
-#   BroadcastQuartic(S, n = 10; lvar, uvar)   obj, grad!, hprod!
-#   BroadcastQuarticNLS(S, n = 10)            residual!, jprod_residual!, jtprod_residual!
+#   BroadcastRosenbrock(S, n = 10; lvar, uvar)   obj, grad!, hprod!
+#   BroadcastRosenbrockNLS(S, n = 10)            residual!, jprod_residual!, jtprod_residual!
 #
 # Both start at x0 = 1 .+ (1:n) ./ n. The unconstrained minimizer is x = 1.
 # Only the functions listed are implemented: solvers that need others (e.g. hess_coord) throw.
@@ -11,11 +11,13 @@
 
 # f(x) = ½‖x - 1‖² + ¼‖x.^2 - 1‖²: convex, unique minimizer x = 1.
 # f is separable with ∂f/∂xᵢ = xᵢ³ - 1, so with bounds the minimizer is clamp.(1, lvar, uvar).
-mutable struct BroadcastQuartic{T, S} <: AbstractNLPModel{T, S}
+
+mutable struct BroadcastRosenbrock{T, S} <: AbstractNLPModel{T, S}
   meta::NLPModelMeta{T, S}
   counters::Counters
 end
-function BroadcastQuartic(
+
+function BroadcastRosenbrock(
   ::Type{S},
   n::Int = 10;
   lvar = S(fill(eltype(S)(-Inf), n)),
@@ -24,21 +26,24 @@ function BroadcastQuartic(
   T = eltype(S)
   x0 = S(T[1 + i / n for i = 1:n])
   meta = NLPModelMeta{T, S}(n; x0 = x0, lvar = lvar, uvar = uvar)
-  return BroadcastQuartic(meta, Counters())
+  return BroadcastRosenbrock(meta, Counters())
 end
-function NLPModels.obj(nlp::BroadcastQuartic, x::AbstractVector)
+
+function NLPModels.obj(nlp::BroadcastRosenbrock, x::AbstractVector)
   @lencheck nlp.meta.nvar x
   increment!(nlp, :neval_obj)
   return sum(abs2, x .- 1) / 2 + sum(abs2, x .^ 2 .- 1) / 4
 end
-function NLPModels.grad!(nlp::BroadcastQuartic, x::AbstractVector, g::AbstractVector)
+
+function NLPModels.grad!(nlp::BroadcastRosenbrock, x::AbstractVector, g::AbstractVector)
   @lencheck nlp.meta.nvar x g
   increment!(nlp, :neval_grad)
   g .= (x .- 1) .+ (x .^ 2 .- 1) .* x
   return g
 end
+
 function NLPModels.hprod!(
-  nlp::BroadcastQuartic,
+  nlp::BroadcastRosenbrock,
   x::AbstractVector,
   v::AbstractVector,
   Hv::AbstractVector;
@@ -51,18 +56,20 @@ function NLPModels.hprod!(
 end
 
 # Same objective as ½‖F(x)‖² with F(x) = [x - 1; (x.^2 - 1)/√2].
-mutable struct BroadcastQuarticNLS{T, S} <: AbstractNLSModel{T, S}
+mutable struct BroadcastRosenbrockNLS{T, S} <: AbstractNLSModel{T, S}
   meta::NLPModelMeta{T, S}
   nls_meta::NLSMeta{T, S}
   counters::NLSCounters
 end
-function BroadcastQuarticNLS(::Type{S}, n::Int = 10) where {S}
+
+function BroadcastRosenbrockNLS(::Type{S}, n::Int = 10) where {S}
   T = eltype(S)
   x0 = S(T[1 + i / n for i = 1:n])
   meta = NLPModelMeta{T, S}(n; x0 = x0)
-  return BroadcastQuarticNLS(meta, NLSMeta{T, S}(2n, n; x0 = x0), NLSCounters())
+  return BroadcastRosenbrockNLS(meta, NLSMeta{T, S}(2n, n; x0 = x0), NLSCounters())
 end
-function NLPModels.residual!(nls::BroadcastQuarticNLS, x::AbstractVector, Fx::AbstractVector)
+
+function NLPModels.residual!(nls::BroadcastRosenbrockNLS, x::AbstractVector, Fx::AbstractVector)
   @lencheck nls.meta.nvar x
   @lencheck nls.nls_meta.nequ Fx
   increment!(nls, :neval_residual)
@@ -71,8 +78,9 @@ function NLPModels.residual!(nls::BroadcastQuarticNLS, x::AbstractVector, Fx::Ab
   view(Fx, (n + 1):(2n)) .= (x .^ 2 .- 1) ./ sqrt(eltype(x)(2))
   return Fx
 end
+
 function NLPModels.jprod_residual!(
-  nls::BroadcastQuarticNLS,
+  nls::BroadcastRosenbrockNLS,
   x::AbstractVector,
   v::AbstractVector,
   Jv::AbstractVector,
@@ -85,8 +93,9 @@ function NLPModels.jprod_residual!(
   view(Jv, (n + 1):(2n)) .= sqrt(eltype(x)(2)) .* x .* v
   return Jv
 end
+
 function NLPModels.jtprod_residual!(
-  nls::BroadcastQuarticNLS,
+  nls::BroadcastRosenbrockNLS,
   x::AbstractVector,
   w::AbstractVector,
   Jtw::AbstractVector,

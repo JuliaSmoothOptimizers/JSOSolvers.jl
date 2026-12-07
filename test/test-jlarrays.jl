@@ -8,23 +8,23 @@ JLArrays.allowscalar(false)
 @testset "JLArray, scalar indexing disallowed" begin
   S = JLArray{Float64, 1}
   @testset "$name" for (name, solve) in [
-    ("R2", () -> R2(BroadcastQuartic(S))),
-    ("R2 (M = 3)", () -> R2(BroadcastQuartic(S); M = 3)),
-    ("R2N (non_mono_size = 3)", () -> R2N(BroadcastQuartic(S); non_mono_size = 3)),
-    ("TR", () -> TR(BroadcastQuartic(S))),
-    ("fomo", () -> fomo(BroadcastQuartic(S))),
-    ("fomo (M = 3)", () -> fomo(BroadcastQuartic(S); M = 3)),
-    ("R2NLS + LSMR", () -> R2NLS(BroadcastQuarticNLS(S); subsolver = LSMRSubsolver)),
-    ("R2NLS + LSQR", () -> R2NLS(BroadcastQuarticNLS(S); subsolver = LSQRSubsolver)),
-    ("R2NLS + CGLS", () -> R2NLS(BroadcastQuarticNLS(S); subsolver = CGLSSubsolver)),
+    ("R2", () -> R2(BroadcastRosenbrock(S))),
+    ("R2 (M = 3)", () -> R2(BroadcastRosenbrock(S); M = 3)),
+    ("R2N (non_mono_size = 3)", () -> R2N(BroadcastRosenbrock(S); non_mono_size = 3)),
+    ("TR", () -> TR(BroadcastRosenbrock(S))),
+    ("fomo", () -> fomo(BroadcastRosenbrock(S))),
+    ("fomo (M = 3)", () -> fomo(BroadcastRosenbrock(S); M = 3)),
+    ("R2NLS + LSMR", () -> R2NLS(BroadcastRosenbrockNLS(S); subsolver = LSMRSubsolver)),
+    ("R2NLS + LSQR", () -> R2NLS(BroadcastRosenbrockNLS(S); subsolver = LSQRSubsolver)),
+    ("R2NLS + CGLS", () -> R2NLS(BroadcastRosenbrockNLS(S); subsolver = CGLSSubsolver)),
     (
       "R2NLS + LSMR (non_mono_size = 3)",
-      () -> R2NLS(BroadcastQuarticNLS(S); subsolver = LSMRSubsolver, non_mono_size = 3),
+      () -> R2NLS(BroadcastRosenbrockNLS(S); subsolver = LSMRSubsolver, non_mono_size = 3),
     ),
-    ("trunk", () -> trunk(BroadcastQuartic(S))),
-    ("tron", () -> tron(BroadcastQuartic(S))),
-    ("trunk (NLS)", () -> trunk(BroadcastQuarticNLS(S))),
-    ("tron (NLS)", () -> tron(BroadcastQuarticNLS(S))),
+    ("trunk", () -> trunk(BroadcastRosenbrock(S))),
+    ("tron", () -> tron(BroadcastRosenbrock(S))),
+    ("trunk (NLS)", () -> trunk(BroadcastRosenbrockNLS(S))),
+    ("tron (NLS)", () -> tron(BroadcastRosenbrockNLS(S))),
   ]
     stats = solve()
     @test stats.status == :first_order
@@ -36,7 +36,7 @@ JLArrays.allowscalar(false)
   # it an active bound. ∂f/∂xᵢ = xᵢ³ - 1 < 0 for xᵢ < 1, so the solution sits on uvar = 0.5.
   # x0 starts above uvar; tron projects it onto the bounds first.
   @testset "tron (uvar = 0.5)" begin
-    stats = tron(BroadcastQuartic(S; uvar = S(fill(0.5, 10))))
+    stats = tron(BroadcastRosenbrock(S; uvar = S(fill(0.5, 10))))
     @test stats.status == :first_order
     @test stats.solution isa JLArray
     @test Array(stats.solution) ≈ fill(0.5, 10) atol = 1e-4
@@ -45,6 +45,6 @@ JLArrays.allowscalar(false)
   # LinearOperators' L-BFGS operator always stores its pairs as Vector{Vector{T}}, so lbfgs
   # mixes CPU vectors with GPU arrays.
   @testset "lbfgs" begin
-    @test_broken lbfgs(BroadcastQuartic(S)).status == :first_order
+    @test_broken lbfgs(BroadcastRosenbrock(S)).status == :first_order
   end
 end
