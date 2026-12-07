@@ -1,6 +1,6 @@
 module JSOSolversMUMPSExt
 
-using MUMPS, JSOSolvers, LinearAlgebra, NLPModels
+using MUMPS, JSOSolvers, LinearAlgebra, NLPModels, SparseArrays
 
 mutable struct MUMPSLDLR2NSubsolver{T, M} <: AbstractR2NSubsolver{T}
   mumps::M
@@ -27,19 +27,6 @@ function MUMPSLDLR2NSubsolver(nlp::AbstractNLPModel{T, V}) where {T, V}
   icntl[13] = 1
   cntl = T == Float32 ? MUMPS.default_cntl32 : MUMPS.default_cntl64
   mumps = Mumps{T}(MUMPS.mumps_symmetric, icntl, cntl; backend = MUMPS.Sequential())
-
-  # MUMPS reads our arrays in place (associate_matrix! would keep only triu(A))
-  irn, jcn = Vector{MUMPS.MUMPS_INT}(rows), Vector{MUMPS.MUMPS_INT}(cols)
-  mumps.n = n
-  mumps.nnz = nnzh + n
-  mumps.irn, mumps._irn_gc_haven = pointer(irn), irn
-  mumps.jcn, mumps._jcn_gc_haven = pointer(jcn), jcn
-  mumps.a, mumps._a_gc_haven = pointer(vals), vals
-  mumps.lrhs, mumps.nrhs = n, 1
-  MUMPS.set_job!(mumps, MUMPS.ANALYZE)
-  MUMPS.invoke_mumps!(mumps)
-  mumps.infog[1] < 0 && error("MUMPS analysis failed with INFOG(1) = $(mumps.infog[1])")
-
   sub = MUMPSLDLR2NSubsolver{T, typeof(mumps)}(mumps, rows, cols, vals, n, nnzh, false)
   finalizer(JSOSolvers.finalize_subsolver!, sub)
   return sub
@@ -49,8 +36,8 @@ JSOSolvers.MUMPSR2NSubsolver(nlp) = MUMPSLDLR2NSubsolver(nlp)
 
 function JSOSolvers.finalize_subsolver!(sub::MUMPSLDLR2NSubsolver)
   sub._finalized && return nothing
-  sub._finalized = true
   MUMPS.finalize!(sub.mumps)
+  sub._finalized = true
   return nothing
 end
 
@@ -69,18 +56,17 @@ JSOSolvers.get_inertia(sub::MUMPSLDLR2NSubsolver) =
 
 function (sub::MUMPSLDLR2NSubsolver)(s, rhs, σ, atol, rtol, n; verbose = 0)
   sub.vals[(sub.nnzh + 1):end] .= σ
-  MUMPS.set_job!(sub.mumps, MUMPS.FACTOR)
-  MUMPS.invoke_mumps!(sub.mumps)
-  sub.mumps.infog[1] < 0 && return false, :subsolver_failed_mumps, 0, 0
+  # MUMPS reads the upper triangle of a symmetric matrix; NLPModels returns the lower one
+  MUMPS.associate_matrix!(sub.mumps, sparse(sub.cols, sub.rows, sub.vals, n, n))
+  # factorize! does nothing on an instance that is already factored: go back to the analyzed
+  # state, as in MUMPS.mumps_det!, so that the analysis is reused (the pattern does not change)
+  MUMPS.is_factored(sub.mumps.job) && MUMPS.set_job!(sub.mumps, MUMPS.ANALYZE)
+  MUMPS.factorize!(sub.mumps)
+  sub.mumps.err < 0 && return false, :subsolver_failed_mumps, 0, 0
   num_neg, num_zero = JSOSolvers.get_inertia(sub)
   (num_neg > 0 || num_zero > 0) && return false, :indefinite, 0, 0
-  s .= rhs
-  GC.@preserve s begin
-    sub.mumps.rhs = pointer(s)
-    MUMPS.set_job!(sub.mumps, MUMPS.SOLVE)
-    MUMPS.invoke_mumps!(sub.mumps)
-  end
-  sub.mumps.infog[1] < 0 && return false, :subsolver_failed_mumps, 0, 0
+  s .= MUMPS.solve(sub.mumps, rhs)
+  sub.mumps.err < 0 && return false, :subsolver_failed_mumps, 0, 0
   return true, :first_order, 1, 0
 end
 
