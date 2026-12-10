@@ -53,4 +53,3 @@ jobs:
         if: ${{ matrix.version == '1' && matrix.os == 'ubuntu-latest' && matrix.arch == 'x64' }}
         with:
           files: lcov.info
-          token: ${{ secrets.CODECOV_TOKEN }}
