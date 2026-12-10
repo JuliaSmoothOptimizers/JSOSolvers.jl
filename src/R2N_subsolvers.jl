@@ -1,7 +1,7 @@
 export ShiftedLBFGSSolver, KrylovR2NSubsolver
 export CGR2NSubsolver, CRR2NSubsolver, MinresR2NSubsolver, MinresQlpR2NSubsolver
 export AbstractR2NSubsolver
-export MA97R2NSubsolver, MA57R2NSubsolver
+export MA97R2NSubsolver, MA57R2NSubsolver, MUMPSR2NSubsolver
 
 # ==============================================================================
 #   Krylov Subsolver (CG, CR, MINRES)
@@ -193,3 +193,11 @@ caps that apply regardless of density.
 """
 function MA97R2NSubsolver end
 @doc (@doc MA97R2NSubsolver) function MA57R2NSubsolver end
+
+"""
+    MUMPSR2NSubsolver(nlp)
+
+Direct sparse subsolver for [`R2N`](@ref) based on the symmetric indefinite LDLᵀ factorization
+of MUMPS (sequential library, no MPI needed). It requires `using MUMPS` and supports `Float32` and `Float64`.
+"""
+function MUMPSR2NSubsolver end
