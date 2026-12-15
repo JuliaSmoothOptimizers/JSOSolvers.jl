@@ -56,6 +56,9 @@ For advanced usage, first define a `TrunkSolver` to preallocate the memory used 
     solver = TrunkSolver(nlp, subsolver::Symbol = :cg)
     solve!(solver, nlp; kwargs...)
 
+You can reuse `solver` with another model of the same dimension and storage type.
+`solve!` uses the Hessian operator of the model passed to it, including a quasi-Newton approximation.
+
 # Arguments
 - `nlp::AbstractNLPModel{T, V}` represents the model to solve, see `NLPModels.jl`.
 The keyword arguments may include
@@ -125,6 +128,7 @@ mutable struct TrunkSolver{
   s::V
   Hs::V
   krylov_subsolver::Sub
+  nlp::AbstractNLPModel{T, V}
   H::Op
   tr::TrustRegion{T, V}
   params::TRUNKParameterSet
@@ -148,9 +152,9 @@ function TrunkSolver(
   krylov_subsolver = krylov_workspace(Val(subsolver), nvar, nvar, V)
   Sub = typeof(krylov_subsolver)
   H = hess_op!(nlp, x, Hs)
-  Op = typeof(H)
+  Op = AbstractLinearOperator{T}
   tr = TrustRegion(gt, one(T))
-  return TrunkSolver{T, V, Sub, Op}(x, xt, gx, gt, s, Hs, krylov_subsolver, H, tr, params)
+  return TrunkSolver{T, V, Sub, Op}(x, xt, gx, gt, s, Hs, krylov_subsolver, nlp, H, tr, params)
 end
 
 function SolverCore.reset!(solver::TrunkSolver)
@@ -159,11 +163,10 @@ function SolverCore.reset!(solver::TrunkSolver)
   solver
 end
 
-function SolverCore.reset!(solver::TrunkSolver, nlp::AbstractNLPModel)
+function SolverCore.reset!(solver::TrunkSolver{T, V}, nlp::AbstractNLPModel{T, V}) where {T, V}
   solver.H = hess_op!(nlp, solver.x, solver.Hs)
-  solver.tr.good_grad = false
-  solver.tr.radius = solver.tr.initial_radius
-  solver
+  solver.nlp = nlp
+  return SolverCore.reset!(solver)
 end
 
 @doc (@doc TrunkSolver) function trunk(
@@ -190,6 +193,18 @@ function SolverCore.solve!(
   solver::TrunkSolver{T, V},
   nlp::AbstractNLPModel{T, V},
   stats::GenericExecutionStats{T, V};
+  kwargs...,
+) where {T, V <: AbstractVector{T}}
+  solver.nlp === nlp || SolverCore.reset!(solver, nlp)
+  # A different model can supply a different operator type. Specialize the loop on that operator.
+  return _solve_trunk!(solver, nlp, stats, solver.H; kwargs...)
+end
+
+function _solve_trunk!(
+  solver::TrunkSolver{T, V},
+  nlp::AbstractNLPModel{T, V},
+  stats::GenericExecutionStats{T, V},
+  H;
   callback = (args...) -> nothing,
   callback_quasi_newton = default_callback_quasi_newton,
   subsolver_logger::AbstractLogger = NullLogger(),
@@ -228,7 +243,6 @@ function SolverCore.solve!(
   s = solver.s
   Hs = solver.Hs
   krylov_subsolver = solver.krylov_subsolver
-  H = solver.H
   tr = solver.tr
 
   cgtol = one(T)  # Must be ≤ 1.
