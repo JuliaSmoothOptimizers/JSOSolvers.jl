@@ -59,6 +59,7 @@ For advanced usage, first define a `TrunkSolver` to preallocate the memory used 
 # Arguments
 - `nlp::AbstractNLPModel{T, V}` represents the model to solve, see `NLPModels.jl`.
 The keyword arguments may include
+- `subsolver::Symbol = :cg`: `Krylov.jl` method used to solve the trust-region subproblem; it must support the keyword `radius`, e.g., `:cg`, `:cr` or `:minres_qlp` (suited to singular or ill-conditioned Hessians).
 - `subsolver_logger::AbstractLogger = NullLogger()`: subproblem's logger.
 - `x::V = nlp.meta.x0`: the initial guess.
 - `atol::T = √eps(T)`: absolute tolerance.

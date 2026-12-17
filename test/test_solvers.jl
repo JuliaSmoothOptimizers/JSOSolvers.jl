@@ -5,6 +5,7 @@ function tests()
     @testset "Unconstrained solvers" begin
       @testset "$name" for (name, solver) in [
         ("trunk+cg", (nlp; kwargs...) -> trunk(nlp, subsolver = :cg; kwargs...)),
+        ("trunk+minres_qlp", (nlp; kwargs...) -> trunk(nlp, subsolver = :minres_qlp; kwargs...)),
         ("lbfgs", lbfgs),
         ("tron", tron),
         ("R2", R2),
