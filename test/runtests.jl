@@ -154,4 +154,7 @@ end
   end
   stats = trunk(nlp, callback = callback, M = M)
   @test stats.status == :first_order
+  M[:] = DiagPrecon(x0)
+  stats = trunk(nlp, subsolver = :minres_qlp, callback = callback, M = M)
+  @test stats.status == :first_order
 end
