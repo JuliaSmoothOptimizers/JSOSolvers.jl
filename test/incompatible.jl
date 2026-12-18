@@ -8,7 +8,7 @@ end
 
 function test_incompatible()
   @testset "Incompatible problems should throw error" begin
-    solvers = Dict(:lbfgs => [:unc], :trunk => [:unc], :tron => [:unc, :bnd], :R2N => [:unc])
+    solvers = Dict(:lbfgs => [:unc], :trunk => [:unc], :tron => [:unc, :bnd], :R2N => [:unc], :R2Adam => [:unc])
     problems = Dict(
       :unc => ADNLPModel(x -> 0, zeros(2)),
       :bnd => ADNLPModel(x -> 0, zeros(2), zeros(2), ones(2)),

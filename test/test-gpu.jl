@@ -2,7 +2,7 @@ if CUDA.functional()
   @testset "GPU multiple precision support tests (NLP)" begin
     @testset "GPU multiple precision support of problem $p with $fun (NLP)" for p in
                                                                                 NLPModelsTest.nlp_problems,
-      fun in [trunk; fomo; tron]
+      fun in [trunk; fomo; tron; R2Adam]
 
       nlp = eval(Symbol(p))(CuArray{Float64, 1, CUDA.DeviceMemory})
       if !(unconstrained(nlp))

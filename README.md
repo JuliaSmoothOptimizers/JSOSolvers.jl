@@ -27,6 +27,8 @@ This package provides an implementation of four classic algorithms for unconstra
     
 - `R2N`: An inexact second-order quadratic regularization method for unconstrained optimization (with shifted L-BFGS or shifted Hessian operator);
 
+- `R2Adam`: A regularized quasi-Newton globalization of Adam with exact closed-form momentum damping for unconstrained optimization;
+
 - `R2`: a first-order quadratic regularization method for unconstrained optimization;
 
     > E. G. Birgin, J. L. Gardenghi, J. M. Martínez, S. A. Santos, Ph. L. Toint. (2017).

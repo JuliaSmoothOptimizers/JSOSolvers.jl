@@ -19,6 +19,7 @@ include("test-jlarrays.jl")
     (TRUNKParameterSet, trunk),
     (FOMOParameterSet, fomo),
     (R2NParameterSet, R2N),
+    (R2AdamParameterSet, R2Adam),
   )
     nlp = BROWNDEN()
     params = eval(paramset)(nlp)
@@ -57,6 +58,60 @@ end
   @test stats.status == :first_order
 end
 
+@testset "Test R2Adam variants, exact damping, and Toint counterexample" begin
+  
+  # 1. Exact damping invariants: sufficient decrease and gradient-related norm bound
+  ak = 4.0
+  ωk = -6.0 # strong uphill momentum component
+  χk = 16.0
+  ck = 0.5
+  θ = 0.25
+  κ2 = 1.5
+  βeff = 0.9
+  βtilde = JSOSolvers.r2adam_damping(ak, ωk, χk, ck, θ, κ2, βeff)
+  @test 0.0 <= βtilde < βeff
+  pred = ck * (ak + βtilde * ωk) - 0.5 * ck^2 * (ak + 2 * βtilde * ωk + βtilde^2 * χk)
+  @test pred >= θ * ck * ak - 1e-12
+  @test sqrt(ak + 2 * βtilde * ωk + βtilde^2 * χk) <= κ2 * sqrt(ak) + 1e-12
+  # When momentum equals gradient (δ = 0 => ωk = 0, χk = 0), no damping occurs (βtilde == βeff)
+  @test JSOSolvers.r2adam_damping(ak, 0.0, 0.0, ck, θ, κ2, βeff) == βeff
+  
+  # 2. Initial σ0, RMSProp mode (β1 = 0), and all three variants
+  nlp = ADNLPModel(x -> (x[1] - 1)^2 + 10 * (x[2] - x[1]^2)^2, [-1.2; 1.0])
+  σ_init = Ref(0.0)
+  cb_σ(nlp, solver, stats) = stats.iter == 0 && (σ_init[] = solver.σ)
+  stats = R2Adam(nlp; σ0 = 3.5, callback = cb_σ)
+  @test σ_init[] == 3.5
+  @test stats.status == :first_order
+  stats_rms = R2Adam(nlp; β1 = 0.0)
+  @test stats_rms.status == :first_order
+  for variant in (:weighted, :euclidean, :fo)
+    NLPModels.reset!(nlp)
+    st = R2Adam(nlp; variant = variant)
+    @test st.status == :first_order
+    @test isapprox(st.solution, [1.0; 1.0], atol = 1e-4)
+  end
+  
+  # 3. Toint (2023) 1D counterexample where deterministic constant-step Adam diverges
+  ϵv = 1e-8
+  αbar = 1.0 / (1.0 + ϵv) # exact initial R2Adam step when σ0 -> 0
+  function f_toint(x)
+    t = x[1]
+    if t < zero(t)
+      return -t
+    end
+    u = t - αbar * floor(t / αbar)
+    return -u + (3 / αbar) * u^2 - (2 / αbar^2) * u^3
+  end
+  for σ0 in (1e-6, 1.0, 100.0)
+    nlp_toint = ADNLPModel(f_toint, [0.0])
+    st_toint = R2Adam(nlp_toint; σ0 = σ0, ϵv = ϵv)
+    @test st_toint.status == :first_order
+    @test st_toint.dual_feas <= 1e-6
+    @test st_toint.objective < -0.05 * αbar
+  end
+end
+
 @testset "Test small residual checks $solver" for solver in
                                                   (:TrunkSolverNLS, :TronSolverNLS, :R2NLSSolver)
   nls = ADNLSModel(x -> [x[1] - 1; sin(x[2])], [-1.2; 1.0], 2)
@@ -74,7 +129,7 @@ end
 end
 
 @testset "Test iteration limit" begin
-  @testset "$fun" for fun in (R2, R2N, fomo, lbfgs, tron, trunk)
+  @testset "$fun" for fun in (R2, R2N, fomo, R2Adam,lbfgs, tron, trunk)
     f(x) = (x[1] - 1)^2 + 4 * (x[2] - x[1]^2)^2
     nlp = ADNLPModel(f, [-1.2; 1.0])
 
@@ -92,7 +147,7 @@ end
 end
 
 @testset "Test unbounded below" begin
-  @testset "$fun" for fun in (R2, fomo, lbfgs, tron, trunk, R2N)
+  @testset "$fun" for fun in (R2, fomo, lbfgs, tron, trunk, R2N, R2Adam)
     T = Float64
     x0 = [T(0)]
     f(x) = -exp(x[1])

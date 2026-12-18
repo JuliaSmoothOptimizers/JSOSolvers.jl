@@ -9,6 +9,9 @@ function tests()
         ("tron", tron),
         ("R2", R2),
         ("R2N", R2N),
+        ("R2Adam", R2Adam),
+        ("R2Adam_euclidean", (nlp; kwargs...) -> R2Adam(nlp; variant = :euclidean, kwargs...)),
+        ("R2Adam_fo", (nlp; kwargs...) -> R2Adam(nlp; variant = :fo, kwargs...)),
         (
           "R2N_ShiftedLBFGS",
           (nlp; kwargs...) -> R2N(LBFGSModel(nlp), subsolver = ShiftedLBFGSSolver; kwargs...),
@@ -22,6 +25,7 @@ function tests()
       @testset "$name : nonmonotone configuration" for (name, solver) in [
         ("R2", (nlp; kwargs...) -> R2(nlp, M = 2; kwargs...)),
         ("R2N", (nlp; kwargs...) -> R2N(nlp, non_mono_size = 2; kwargs...)),
+        ("R2Adam", (nlp; kwargs...) -> R2Adam(nlp, non_mono_size = 2; kwargs...)),
         ("fomo_r2", (nlp; kwargs...) -> fomo(nlp, M = 2; kwargs...)),
         (
           "fomo_tr",
