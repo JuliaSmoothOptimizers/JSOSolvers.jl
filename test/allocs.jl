@@ -40,6 +40,7 @@ if Sys.isunix() && VERSION ≥ v"1.11"
       :TrunkSolver,
       :TronSolver,
       :R2NSolver,
+      :R2AdamSolver,
     )
       for model in NLPModelsTest.nlp_problems
         nlp = eval(Meta.parse(model))()
