@@ -58,6 +58,7 @@ For advanced usage, first define a `TrunkSolver` to preallocate the memory used 
 
 You can reuse `solver` with another model of the same dimension and storage type.
 `solve!` uses the Hessian operator of the model passed to it, including a quasi-Newton approximation.
+A model of a different type than the one used to create `solver` gets a new operator on each `solve!`.
 
 # Arguments
 - `nlp::AbstractNLPModel{T, V}` represents the model to solve, see `NLPModels.jl`.
@@ -120,6 +121,7 @@ mutable struct TrunkSolver{
   V <: AbstractVector{T},
   Sub <: KrylovWorkspace{T, T, V},
   Op <: AbstractLinearOperator{T},
+  M <: AbstractNLPModel{T, V},
 } <: AbstractOptimizationSolver
   x::V
   xt::V
@@ -128,7 +130,7 @@ mutable struct TrunkSolver{
   s::V
   Hs::V
   krylov_subsolver::Sub
-  nlp::AbstractNLPModel{T, V}
+  nlp::M
   H::Op
   tr::TrustRegion{T, V}
   params::TRUNKParameterSet
@@ -152,9 +154,10 @@ function TrunkSolver(
   krylov_subsolver = krylov_workspace(Val(subsolver), nvar, nvar, V)
   Sub = typeof(krylov_subsolver)
   H = hess_op!(nlp, x, Hs)
-  Op = AbstractLinearOperator{T}
+  Op = typeof(H)
+  M = typeof(nlp)
   tr = TrustRegion(gt, one(T))
-  return TrunkSolver{T, V, Sub, Op}(x, xt, gx, gt, s, Hs, krylov_subsolver, nlp, H, tr, params)
+  return TrunkSolver{T, V, Sub, Op, M}(x, xt, gx, gt, s, Hs, krylov_subsolver, nlp, H, tr, params)
 end
 
 function SolverCore.reset!(solver::TrunkSolver)
@@ -164,9 +167,24 @@ function SolverCore.reset!(solver::TrunkSolver)
 end
 
 function SolverCore.reset!(solver::TrunkSolver{T, V}, nlp::AbstractNLPModel{T, V}) where {T, V}
-  solver.H = hess_op!(nlp, solver.x, solver.Hs)
-  solver.nlp = nlp
+  trunk_hess_op!(solver, nlp)
   return SolverCore.reset!(solver)
+end
+
+# Return the Hessian operator of `nlp`.
+# The solver keeps the operator of a model of type `M` so that `solver.H` stays concretely typed.
+# A model of another type gets a new operator on each call.
+function trunk_hess_op!(
+  solver::TrunkSolver{T, V, Sub, Op, M},
+  nlp::AbstractNLPModel{T, V},
+) where {T, V, Sub, Op, M}
+  solver.nlp === nlp && return solver.H
+  H = hess_op!(nlp, solver.x, solver.Hs)
+  if nlp isa M && H isa Op
+    solver.nlp = nlp
+    solver.H = H
+  end
+  return H
 end
 
 @doc (@doc TrunkSolver) function trunk(
@@ -193,18 +211,6 @@ function SolverCore.solve!(
   solver::TrunkSolver{T, V},
   nlp::AbstractNLPModel{T, V},
   stats::GenericExecutionStats{T, V};
-  kwargs...,
-) where {T, V <: AbstractVector{T}}
-  solver.nlp === nlp || SolverCore.reset!(solver, nlp)
-  # A different model can supply a different operator type. Specialize the loop on that operator.
-  return _solve_trunk!(solver, nlp, stats, solver.H; kwargs...)
-end
-
-function _solve_trunk!(
-  solver::TrunkSolver{T, V},
-  nlp::AbstractNLPModel{T, V},
-  stats::GenericExecutionStats{T, V},
-  H;
   callback = (args...) -> nothing,
   callback_quasi_newton = default_callback_quasi_newton,
   subsolver_logger::AbstractLogger = NullLogger(),
@@ -243,6 +249,7 @@ function _solve_trunk!(
   s = solver.s
   Hs = solver.Hs
   krylov_subsolver = solver.krylov_subsolver
+  H = trunk_hess_op!(solver, nlp)
   tr = solver.tr
 
   cgtol = one(T)  # Must be ≤ 1.

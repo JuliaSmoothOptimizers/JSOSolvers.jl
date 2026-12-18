@@ -78,6 +78,7 @@ end
   original = BroadcastRosenbrock(Vector{Float64}, 2)
   replacement = BroadcastRosenbrock(Vector{Float64}, 2)
   solver = TrunkSolver(original)
+  @test isconcretetype(fieldtype(typeof(solver), :H))
   for (nlp, inactive) in ((replacement, original), (LBFGSModel(replacement), replacement))
     previous = neval_hprod(inactive)
     reset_model && SolverCore.reset!(solver, nlp)
