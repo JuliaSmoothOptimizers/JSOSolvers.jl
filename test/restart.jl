@@ -74,6 +74,22 @@ end
   @test isapprox(stats.solution, [0.0; 0.0], atol = 1e-6)
 end
 
+@testset "TRUNK model changes, reset = $reset_model" for reset_model in (false, true)
+  original = BroadcastRosenbrock(Vector{Float64}, 2)
+  replacement = BroadcastRosenbrock(Vector{Float64}, 2)
+  solver = TrunkSolver(original)
+  @test isconcretetype(fieldtype(typeof(solver), :H))
+  for (nlp, inactive) in ((replacement, original), (LBFGSModel(replacement), replacement))
+    previous = neval_hprod(inactive)
+    reset_model && SolverCore.reset!(solver, nlp)
+    stats = solve!(solver, nlp)
+    @test stats.status == :first_order
+    @test stats.solution ≈ ones(2) atol = 1e-6
+    @test neval_hprod(nlp) > 0
+    @test neval_hprod(inactive) == previous
+  end
+end
+
 @testset "Test restart NLS with a different problem: $fun" for (fun, s) in (
   (:tron, :TronSolverNLS),
   (:trunk, :TrunkSolverNLS),
